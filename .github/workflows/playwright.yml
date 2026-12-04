@@ -1,29 +1,33 @@
+
 name: E-Banking Playwright Automation
+
 on:
   workflow_dispatch:
-    inputs:
-      resumeUrl:
-        description: "Optional n8n callback URL"
-        required: false
-        type: string
+
 jobs:
   playwright-tests:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - name: Install dependencies
         run: npm install
+
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
+
       - name: Execute Playwright tests
         id: tests
         continue-on-error: true
         run: npx playwright test
+
       - name: Upload Playwright reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -33,27 +37,7 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: warn
-      - name: Notify n8n
-        if: always() && inputs.resumeUrl != ''
-        env:
-          RESUME_URL: ${{ inputs.resumeUrl }}
-          TEST_OUTCOME: ${{ steps.tests.outcome }}
-        run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          status = "success" if os.environ["TEST_OUTCOME"] == "success" else "failure"
-          payload = json.dumps({
-              "status": status,
-              "source": "github-actions"
-          }).encode()
-          req = urllib.request.Request(
-              os.environ["RESUME_URL"],
-              data=payload,
-              headers={"Content-Type": "application/json"},
-              method="POST"
-          )
-          urllib.request.urlopen(req, timeout=30)
-          PY
+
       - name: Fail workflow if tests failed
         if: steps.tests.outcome != 'success'
         run: exit 1
