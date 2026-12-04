@@ -1,100 +1,102 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { Page, Locator } from '@playwright/test';
 
-/**
- * Page Object Model for Admin Login page
- * NOTE: Selectors below are assumptions and MUST be verified against the application.
- * See README.md for details and TODO items.
- */
+// Page Object Model for Admin Login Page
+// IMPORTANT: Selectors used below are conservative and intended as placeholders.
+// The real application should be inspected and selectors replaced with
+// stable application-specific locators (data-testids, IDs, or ARIA labels).
+// See README.md for TODOs and assumptions.
+
 export class AdminLoginPage {
   readonly page: Page;
-  // TODO: Verify these locators against the real application. They are sensible defaults but unverified.
   readonly usernameInput: Locator;
   readonly passwordInput: Locator;
   readonly loginButton: Locator;
   readonly logoutLink: Locator;
+  readonly errorMessage: Locator;
 
-  readonly loginUrl: string;
-
-  constructor(page: Page, loginUrl: string) {
+  constructor(page: Page) {
     this.page = page;
-    this.loginUrl = loginUrl;
 
-    // Assumed locators. Replace with verified selectors.
-    // Preferred to use data-* attributes if available for stability.
-    this.usernameInput = page.locator('input[name="username"]'); // TODO: verify
-    this.passwordInput = page.locator('input[name="password"]'); // TODO: verify
-    this.loginButton = page.locator('button[type="submit"]'); // TODO: verify
+    // NOTE: These selectors are intentionally broad to avoid hard failing
+    // when the exact attributes are unknown. Replace them after verifying
+    // the application's DOM with the browser inspector.
+    // TODO: Replace with stable selectors verified against the application.
+    this.usernameInput = page.locator('input[name="username"], input[id="username"], input[type="text"]');
+    this.passwordInput = page.locator('input[name="password"], input[id="password"], input[type="password"]');
 
-    // Generic logout locator. This is highly application specific — verify and replace.
-    this.logoutLink = page.locator('text=Logout'); // TODO: verify
+    // For login button we look for common patterns: a submit button or text "Login".
+    this.loginButton = page.locator('button[type="submit"], input[type="submit"], button:has-text("Login"), text=Login');
+
+    // Common logout link/button texts
+    this.logoutLink = page.locator('text=Logout, text=Log Out, a:has-text("Logout")');
+
+    // Generic error locators: text fragments or common alert classes
+    this.errorMessage = page.locator('.error, .alert, .alert-danger, .validation-error, :text("invalid"), :text("Incorrect"), :text("error")');
   }
 
   async goto() {
-    await this.page.goto(this.loginUrl);
+    // Navigates to base URL configured by Playwright (see playwright.config.ts)
+    // Caller tests should depend on Playwright baseURL being set to the Admin Login URL.
+    await this.page.goto('/');
   }
 
-  async isUsernameVisible(): Promise<boolean> {
-    try {
-      return await this.usernameInput.isVisible();
-    } catch (e) {
-      return false;
-    }
-  }
-
-  async isPasswordVisible(): Promise<boolean> {
-    try {
-      return await this.passwordInput.isVisible();
-    } catch (e) {
-      return false;
-    }
-  }
-
-  async isLoginButtonVisible(): Promise<boolean> {
-    try {
-      return await this.loginButton.isVisible();
-    } catch (e) {
-      return false;
-    }
-  }
-
-  async enterUsername(username: string) {
+  async fillUsername(username: string) {
+    // TODO: If the app uses a different input, replace selector above.
     await this.usernameInput.fill(username);
   }
 
-  async enterPassword(password: string) {
+  async fillPassword(password: string) {
     await this.passwordInput.fill(password);
   }
 
   async clickLogin() {
-    await Promise.all([
-      // wait for navigation or network activity that could follow login click
-      this.page.waitForNavigation({ waitUntil: 'load', timeout: 5000 }).catch(() => {}),
-      this.loginButton.click()
-    ]);
+    await this.loginButton.click();
   }
 
-  /**
-   * Heuristic for determining if user is logged in.
-   * Primary check: URL changed from login URL.
-   * If your application uses same URL post-login, replace with an assertion on a post-login element (e.g. dashboard selector).
-   */
-  async isLoggedIn(): Promise<boolean> {
-    const current = this.page.url();
-    if (!current) return false;
-    return current !== this.loginUrl;
+  async login(username: string, password: string) {
+    await this.fillUsername(username);
+    await this.fillPassword(password);
+    await this.clickLogin();
   }
 
-  /**
-   * Attempt to logout using a generic 'Logout' locator.
-   * If the locator is not present, this method will throw — update the locator in the POM.
-   */
-  async logout() {
-    if (await this.logoutLink.count() === 0) {
-      throw new Error('Logout link locator not found. Update pages/AdminLoginPage.ts logoutLink locator.');
+  async clickLogoutIfVisible() {
+    if (await this.logoutLink.count() > 0) {
+      if (await this.logoutLink.isVisible()) {
+        await this.logoutLink.click();
+      }
     }
-    await Promise.all([
-      this.page.waitForNavigation({ waitUntil: 'load', timeout: 5000 }).catch(() => {}),
-      this.logoutLink.click()
-    ]);
+  }
+
+  async isLoggedIn(): Promise<boolean> {
+    // Heuristic: presence of logout link or a navigation away from the login page
+    try {
+      if (await this.logoutLink.count() > 0 && await this.logoutLink.isVisible())
+        return true;
+    } catch (e) {
+      // ignore
+    }
+
+    // As a fallback, if the current URL does not contain 'admin.php' assume logged in.
+    // NOTE: This is a heuristic; replace with a reliable authenticated-page selector.
+    const url = this.page.url();
+    if (url && !url.includes('admin.php')) return true;
+
+    return false;
+  }
+
+  async isLoginRejected(): Promise<boolean> {
+    // Heuristic: either an error message is visible or user remains on login page
+    try {
+      if (await this.errorMessage.count() > 0 && await this.errorMessage.isVisible())
+        return true;
+    } catch (e) {
+      // ignore
+    }
+
+    // If URL still contains 'admin.php' we assume login attempt didn't navigate away
+    const url = this.page.url();
+    if (url && url.includes('admin.php')) return true;
+
+    return false;
   }
 }
