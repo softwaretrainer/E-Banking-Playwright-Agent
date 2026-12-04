@@ -1,12 +1,12 @@
 {
   "name": "e-banking-admin-login-testing",
   "version": "1.0.0",
-  "description": "Playwright TypeScript POM automation for E-Banking Admin Login Testing",
+  "description": "Playwright TypeScript POM tests for E-Banking Admin Login",
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:report": "playwright show-report",
-    "install:browsers": "npx playwright install"
+    "install:browsers": "playwright install"
   },
   "devDependencies": {
     "@playwright/test": "^1.40.0",
