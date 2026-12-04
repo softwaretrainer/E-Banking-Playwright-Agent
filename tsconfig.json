@@ -2,13 +2,15 @@
   "compilerOptions": {
     "target": "ES2020",
     "module": "commonjs",
-    "lib": ["ES2020", "DOM"],
+    "lib": ["ES2020"],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "outDir": "dist",
+    "forceConsistentCasingInFileNames": true,
     "moduleResolution": "node",
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "outDir": "dist",
+    "types": ["node", "@playwright/test"]
   },
-  "include": ["pages", "tests", "playwright.config.ts"]
+  "include": ["tests/**/*.ts", "pages/**/*.ts", "playwright.config.ts"]
 }
