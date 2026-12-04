@@ -1,5 +1,11 @@
 node_modules/
+.env
 .playwright/
 playwright-report/
-.env
+test-results/
+traces/
+coverage/
 dist/
+.vscode/
+.idea/
+*.log
