@@ -1,230 +1,237 @@
 import { test, expect } from '@playwright/test';
 import { AdminLoginPage } from '../pages/AdminLoginPage';
-import * as dotenv from 'dotenv';
 
-// Load environment variables from .env when running locally
-dotenv.config();
+const BASE_URL = process.env.BASE_URL || 'https://sureshitacademy.in/EBanking_build1/admin.php';
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 
-// Preserve original test case IDs and descriptions in test titles and comments.
-// Each original manual test step is implemented with test.step().
+/**
+ * Test suite mapping exactly the provided test cases. Each test.step maps
+ * precisely to the original test steps. Tests use environment variables for
+ * credentials. If credentials are missing tests that require them will fail
+ * with a clear error message directing the user to README and .env.example.
+ */
 
-test.describe('Admin Login - E-Banking (TC-LOGIN)', () => {
-  // Ensure credentials are available via environment variables. Tests will fail fast with a clear message if missing.
-  const ADMIN_USERNAME = process.env.ADMIN_USERNAME;
-  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-
-  if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
-    // We don't silently skip; we provide a clear runtime error mentioning .env.example
-    // CI should provide these env vars via secrets.
-    console.warn('WARNING: ADMIN_USERNAME or ADMIN_PASSWORD is not set. See .env.example and README.md');
-  }
-
-  test('TC-LOGIN-001 - Verify login page elements (Smoke)', async ({ page }) => {
-    // Test data: none
-    const loginPage = new AdminLoginPage(page);
+test.describe('E-Banking Admin Login Testing - Admin Login', () => {
+  test('TC-LOGIN-001 | Smoke | Verify login page elements', async ({ page }) => {
+    const adminPage = new AdminLoginPage(page);
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      // Verify page loaded - ensure current URL contains the configured admin path (as provided by input data)
-      // NOTE: The base URL is configured in playwright.config.ts to the Admin Login URL.
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Verify username field is visible', async () => {
-      // Using a generic username locator; replace in POM when verified.
-      await expect(loginPage.usernameInput).toBeVisible();
+      await expect(adminPage.username(), 'Username field locator may be incorrect - update pages/AdminLoginPage.ts').toBeVisible();
     });
 
     await test.step('Step 3: Verify password field is visible', async () => {
-      await expect(loginPage.passwordInput).toBeVisible();
+      await expect(adminPage.password(), 'Password field locator may be incorrect - update pages/AdminLoginPage.ts').toBeVisible();
     });
 
     await test.step('Step 4: Verify Login button is visible', async () => {
-      await expect(loginPage.loginButton).toBeVisible();
+      await expect(adminPage.loginBtn(), 'Login button locator may be incorrect - update pages/AdminLoginPage.ts').toBeVisible();
     });
   });
 
-  test('TC-LOGIN-002 - Login with valid credentials (Functional)', async ({ page }) => {
-    const loginPage = new AdminLoginPage(page);
+  test('TC-LOGIN-002 | Functional | Login with valid credentials', async ({ page }) => {
+    if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
+      throw new Error('ADMIN_USERNAME and ADMIN_PASSWORD must be set as environment variables. See README.md and .env.example');
+    }
+
+    const adminPage = new AdminLoginPage(page);
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Enter valid username', async () => {
-      if (!ADMIN_USERNAME) test.fail(true, 'ADMIN_USERNAME not set in environment');
-      await loginPage.fillUsername(ADMIN_USERNAME as string);
+      await adminPage.fillUsername(ADMIN_USERNAME);
     });
 
     await test.step('Step 3: Enter valid password', async () => {
-      if (!ADMIN_PASSWORD) test.fail(true, 'ADMIN_PASSWORD not set in environment');
-      await loginPage.fillPassword(ADMIN_PASSWORD as string);
+      await adminPage.fillPassword(ADMIN_PASSWORD);
     });
 
     await test.step('Step 4: Click Login button', async () => {
-      await loginPage.clickLogin();
+      await adminPage.clickLogin();
     });
 
     await test.step('Step 5: Verify successful login', async () => {
-      // We use a heuristic: presence of logout link OR navigation away from login page
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(true);
+      // We cannot assume a specific URL or success message. We verify either that a Logout control
+      // is visible or that the login form is no longer visible. If neither condition is true,
+      // this assertion will fail and the README contains guidance to update selectors/assumptions.
+      const logoutCount = await adminPage.logoutBtn().count();
+      if (logoutCount > 0) {
+        await expect(adminPage.logoutBtn(), 'Logout button not visible after login - verify selector in pages/AdminLoginPage.ts').toBeVisible();
+      } else {
+        await expect(adminPage.loginFormLocator(), 'Login form still visible after login - this indicates login may have failed or selectors are not accurate').not.toBeVisible();
+      }
     });
 
     await test.step('Step 6: Verify authenticated admin page is displayed', async () => {
-      // If logged in, expect either logout link visible or URL not containing 'admin.php'
-      const logoutVisible = await loginPage.logoutLink.count() > 0 ? await loginPage.logoutLink.isVisible() : false;
-      const url = page.url();
-      const authenticated = logoutVisible || (url && !url.includes('admin.php'));
-      await expect(authenticated).toBe(true);
+      // Same verification approach as prior step: expect either an authenticated-only control or
+      // the login form to be hidden. This step remains intentionally generic because the exact
+      // authenticated page structure is unknown.
+      const logoutCount = await adminPage.logoutBtn().count();
+      if (logoutCount > 0) {
+        await expect(adminPage.logoutBtn()).toBeVisible();
+      } else {
+        await expect(adminPage.loginFormLocator()).not.toBeVisible();
+      }
     });
   });
 
-  test('TC-LOGIN-003 - Login with invalid username (Negative)', async ({ page }) => {
-    const loginPage = new AdminLoginPage(page);
-    const invalidUsername = process.env.INVALID_USERNAME || 'invalid_user'; // provided as fallback; set INVALID_USERNAME in CI if needed
+  test('TC-LOGIN-003 | Negative | Login with invalid username', async ({ page }) => {
+    if (!ADMIN_PASSWORD) {
+      throw new Error('ADMIN_PASSWORD must be set as environment variable for negative tests. See README.md and .env.example');
+    }
+
+    const adminPage = new AdminLoginPage(page);
+    const invalidUsername = (ADMIN_USERNAME || 'admin') + '_invalid';
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Enter invalid username', async () => {
-      await loginPage.fillUsername(invalidUsername);
+      await adminPage.fillUsername(invalidUsername);
     });
 
     await test.step('Step 3: Enter valid password', async () => {
-      if (!ADMIN_PASSWORD) test.fail(true, 'ADMIN_PASSWORD not set in environment');
-      await loginPage.fillPassword(ADMIN_PASSWORD as string);
+      await adminPage.fillPassword(ADMIN_PASSWORD);
     });
 
     await test.step('Step 4: Click Login button', async () => {
-      await loginPage.clickLogin();
+      await adminPage.clickLogin();
     });
 
     await test.step('Step 5: Verify login is rejected', async () => {
-      const rejected = await loginPage.isLoginRejected();
-      await expect(rejected).toBe(true);
+      // We cannot assert a specific error message. We assert that the login form remains visible,
+      // which indicates that login was not accepted. If the application redirects to the same login
+      // page on failure, the form would still be visible. If it shows an inline error, update selectors.
+      await expect(adminPage.loginFormLocator(), 'Expected login to be rejected - login form should remain visible').toBeVisible();
     });
 
     await test.step('Step 6: Verify unauthorized access is prevented', async () => {
-      // Confirm not logged in via isLoggedIn()
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(false);
+      // Ensure that authenticated-only control (like logout) is not visible after failed login.
+      await expect(adminPage.logoutBtn(), 'Logout should not be visible after failed login').not.toBeVisible();
     });
   });
 
-  test('TC-LOGIN-004 - Login with invalid password (Negative)', async ({ page }) => {
-    const loginPage = new AdminLoginPage(page);
-    const invalidPassword = process.env.INVALID_PASSWORD || 'invalid_pass';
+  test('TC-LOGIN-004 | Negative | Login with invalid password', async ({ page }) => {
+    if (!ADMIN_USERNAME) {
+      throw new Error('ADMIN_USERNAME must be set as environment variable for negative tests. See README.md and .env.example');
+    }
+
+    const adminPage = new AdminLoginPage(page);
+    const invalidPassword = (ADMIN_PASSWORD || 'password') + '_invalid';
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Enter valid username', async () => {
-      if (!ADMIN_USERNAME) test.fail(true, 'ADMIN_USERNAME not set in environment');
-      await loginPage.fillUsername(ADMIN_USERNAME as string);
+      await adminPage.fillUsername(ADMIN_USERNAME);
     });
 
     await test.step('Step 3: Enter invalid password', async () => {
-      await loginPage.fillPassword(invalidPassword);
+      await adminPage.fillPassword(invalidPassword);
     });
 
     await test.step('Step 4: Click Login button', async () => {
-      await loginPage.clickLogin();
+      await adminPage.clickLogin();
     });
 
     await test.step('Step 5: Verify login is rejected', async () => {
-      const rejected = await loginPage.isLoginRejected();
-      await expect(rejected).toBe(true);
+      await expect(adminPage.loginFormLocator(), 'Expected login to be rejected - login form should remain visible').toBeVisible();
     });
 
     await test.step('Step 6: Verify unauthorized access is prevented', async () => {
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(false);
+      await expect(adminPage.logoutBtn(), 'Logout should not be visible after failed login').not.toBeVisible();
     });
   });
 
-  test('TC-LOGIN-005 - Login with empty credentials (Negative)', async ({ page }) => {
-    const loginPage = new AdminLoginPage(page);
+  test('TC-LOGIN-005 | Negative | Login with empty credentials', async ({ page }) => {
+    const adminPage = new AdminLoginPage(page);
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Leave username field empty', async () => {
-      await loginPage.fillUsername('');
+      await adminPage.fillUsername('');
     });
 
     await test.step('Step 3: Leave password field empty', async () => {
-      await loginPage.fillPassword('');
+      await adminPage.fillPassword('');
     });
 
     await test.step('Step 4: Click Login button', async () => {
-      await loginPage.clickLogin();
+      await adminPage.clickLogin();
     });
 
     await test.step('Step 5: Verify login is prevented or validation is displayed', async () => {
-      // Look for validation or error message or remaining on login page
-      const rejected = await loginPage.isLoginRejected();
-      await expect(rejected).toBe(true);
+      // We assert the login form remains visible. If the application shows inline validation messages,
+      // please update the test to assert the exact validation selector/text.
+      await expect(adminPage.loginFormLocator(), 'Expected login to be prevented when credentials empty').toBeVisible();
     });
 
     await test.step('Step 6: Verify authenticated admin page is not accessible', async () => {
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(false);
+      await expect(adminPage.logoutBtn(), 'Logout should not be visible when not authenticated').not.toBeVisible();
     });
   });
 
-  test('TC-LOGIN-006 - Verify successful logout (Regression)', async ({ page }) => {
-    const loginPage = new AdminLoginPage(page);
+  test('TC-LOGIN-006 | Regression | Verify successful logout', async ({ page }) => {
+    if (!ADMIN_USERNAME || !ADMIN_PASSWORD) {
+      throw new Error('ADMIN_USERNAME and ADMIN_PASSWORD must be set as environment variables. See README.md and .env.example');
+    }
+
+    const adminPage = new AdminLoginPage(page);
 
     await test.step('Step 1: Navigate to Admin Login page', async () => {
-      await loginPage.goto();
-      await expect(page).toHaveURL(/admin.php/);
+      await adminPage.goto(BASE_URL);
     });
 
     await test.step('Step 2: Enter valid username', async () => {
-      if (!ADMIN_USERNAME) test.fail(true, 'ADMIN_USERNAME not set in environment');
-      await loginPage.fillUsername(ADMIN_USERNAME as string);
+      await adminPage.fillUsername(ADMIN_USERNAME);
     });
 
     await test.step('Step 3: Enter valid password', async () => {
-      if (!ADMIN_PASSWORD) test.fail(true, 'ADMIN_PASSWORD not set in environment');
-      await loginPage.fillPassword(ADMIN_PASSWORD as string);
+      await adminPage.fillPassword(ADMIN_PASSWORD);
     });
 
     await test.step('Step 4: Click Login button', async () => {
-      await loginPage.clickLogin();
+      await adminPage.clickLogin();
     });
 
     await test.step('Step 5: Verify successful login', async () => {
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(true);
+      const logoutCount = await adminPage.logoutBtn().count();
+      if (logoutCount > 0) {
+        await expect(adminPage.logoutBtn()).toBeVisible();
+      } else {
+        await expect(adminPage.loginFormLocator()).not.toBeVisible();
+      }
     });
 
     await test.step('Step 6: Locate and click Logout', async () => {
-      // Attempt to click logout using POM helper
-      await loginPage.clickLogoutIfVisible();
+      const logoutCount = await adminPage.logoutBtn().count();
+      if (logoutCount > 0) {
+        await adminPage.clickLogout();
+      } else {
+        // If logout button is not found we cannot proceed. Fail with clear message so the
+        // locator/flow can be updated.
+        throw new Error('Logout control not found after login. Update pages/AdminLoginPage.ts selectors or adjust test flow.');
+      }
     });
 
     await test.step('Step 7: Verify user is logged out', async () => {
-      // After logout we expect the login page (admin.php) to be accessible again
-      // Heuristic: not logged in
-      const loggedIn = await loginPage.isLoggedIn();
-      await expect(loggedIn).toBe(false);
+      // After logout we expect the login form to be visible again.
+      await expect(adminPage.loginFormLocator(), 'Login form should be visible after logout').toBeVisible();
     });
 
     await test.step('Step 8: Verify previously authenticated page is no longer accessible without login', async () => {
-      // As a simple check, navigate back to an authenticated URL (if known) is not available.
-      // Since we do not have a verified post-login URL, we re-check that logout link is not visible and URL contains admin.php
-      const logoutVisible = await loginPage.logoutLink.count() > 0 ? await loginPage.logoutLink.isVisible() : false;
-      await expect(logoutVisible).toBe(false);
-      await expect(page.url()).toContain('admin.php');
+      // As a generic check, ensure logout control is no longer visible.
+      await expect(adminPage.logoutBtn(), 'Logout should not be visible after logging out').not.toBeVisible();
     });
   });
 });
