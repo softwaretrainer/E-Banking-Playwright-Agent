@@ -1,8 +1,8 @@
-# E-Banking Admin Login Testing (Playwright TypeScript POM)
+# E-Banking Admin Login Testing
 
-This repository contains a Playwright TypeScript Page Object Model (POM) test framework that implements the six supplied test cases for the Admin Login module.
+This repository contains a Playwright + TypeScript Page Object Model (POM) automation project covering the six supplied test cases for the Admin Login module.
 
-Files included (exact list required by the task):
+Files included (exactly as requested):
 - pages/AdminLoginPage.ts
 - tests/admin-login.spec.ts
 - playwright.config.ts
@@ -12,59 +12,67 @@ Files included (exact list required by the task):
 - .gitignore
 - README.md
 
-Prerequisites
-- Node.js 16+ installed
-- Recommended: run on CI with secrets configured for ADMIN_USERNAME and ADMIN_PASSWORD
+Important notes and assumptions
+-------------------------------
+1. Credentials
+   - The test suite requires ADMIN_USERNAME and ADMIN_PASSWORD to be set as environment variables (see .env.example).
+   - Credentials must NOT be hardcoded. If they are not set the tests that require them will fail with a clear message.
 
-Installation
-1. Clone the repository.
-2. Install dependencies:
-   npm install
-3. Install Playwright browsers:
-   npm run install:browsers
+2. Locators and application behavior
+   - The selectors in pages/AdminLoginPage.ts are ASSUMED based on common patterns (e.g. input[name="username"], input[name="password"], button[type="submit"], text=Logout).
+   - These selectors have NOT been verified against the live application DOM. Per the project rules, we did NOT invent verified locators. You MUST verify and update the selectors in pages/AdminLoginPage.ts to match the true HTML structure.
+   - Several assertions in the tests use generic checks (e.g. login form visibility or presence/absence of a logout control) because the exact success/failure messages, redirect URLs, and post-login DOM structure were not provided.
+   - TODOs: Update the following selectors in pages/AdminLoginPage.ts after inspecting the application with browser devtools:
+     - usernameInput
+     - passwordInput
+     - loginButton
+     - loginForm
+     - logoutButton
 
-Environment variables
-- Copy .env.example to .env (for local testing) and provide ADMIN_USERNAME and ADMIN_PASSWORD.
-- Do NOT commit .env file. CI pipelines should provide ADMIN_USERNAME and ADMIN_PASSWORD via secure secrets.
+3. Test step fidelity
+   - Each test implements every original step using test.step(). Steps were preserved exactly (number and action text) as requested.
 
-Running tests
-- Run the full test suite (headless):
-  npm test
+4. Reporting, screenshots and traces
+   - Playwright is configured to capture screenshots on failure and retain traces/videos on failure.
+   - HTML test report is produced under playwright-report (reporter configured in playwright.config.ts).
 
-- Run tests headed (visible browser):
-  npm run test:headed
+5. Execution environment
+   - To run locally, copy .env.example to .env and fill in ADMIN_USERNAME and ADMIN_PASSWORD. Optionally set BASE_URL.
 
-- Generate and view HTML report after a test run:
-  npm run test && npm run test:report
+Installation and execution
+--------------------------
+1. Install dependencies and Playwright browsers:
+   - npm install
+   - npx playwright install
+   Or run the helper script:
+   - npm run install:deps
 
-Artifacts and reporting
-- Screenshots on failure are enabled (playwright.config.ts: screenshot: 'only-on-failure').
-- Traces are retained on failure (trace: 'retain-on-failure').
-- HTML reporter is configured; open with `npx playwright show-report` or `npm run test:report`.
+2. Create a .env file based on .env.example and set values:
+   - cp .env.example .env
+   - Edit .env and provide ADMIN_USERNAME and ADMIN_PASSWORD
 
-Design notes & assumptions (Important)
-- Rule compliance: All original test case IDs, descriptions, test steps, and expected results have been preserved.
-- Each manual step is implemented as a test.step() call in the tests to reflect the original steps.
-- Environment variables are used for credentials (ADMIN_USERNAME, ADMIN_PASSWORD). Credentials are never hardcoded.
+3. Run the full test suite:
+   - npm test
 
-Selectors and TODOs (please review before running in CI)
-- The selectors used in pages/AdminLoginPage.ts are intentionally conservative/generic because exact DOM attributes were not provided and the test generation process did not inspect the live application DOM.
-- TODO: Inspect the application using browser developer tools and replace the placeholder selectors with stable application-specific locators (for example data-testids, unique IDs, or accessible names).
-  - Replace usernameInput selector with the verified attribute (e.g., input[data-testid="admin-username"]).
-  - Replace passwordInput selector accordingly.
-  - Replace loginButton with verified button selector.
-  - Replace logoutLink and errorMessage selectors with reliable elements from the authenticated UI and the application's error/validation UI.
-- The tests include heuristics for "isLoggedIn" and "isLoginRejected" (checking for a logout link, visibility of generic error containers, and URL containing 'admin.php'). These heuristics are in place to avoid failing tests purely because the exact post-login URL or error message text was not provided. After verifying the app, update these to use precise assertions for best stability.
+4. Run headed (visible) tests:
+   - npm run test:headed
 
-Limitations
-- No attempt was made to invent unverified error messages, specific authenticated landing-page URLs, or internal application behavior. Where information was missing, the test includes a clear TODO and uses conservative heuristics with documentation in this README.
+5. Run in debug mode (PWDEBUG):
+   - npm run test:debug
 
-CI Recommendations
-- Configure CI to set ADMIN_USERNAME and ADMIN_PASSWORD as secure environment variables.
-- Run `npm ci`, `npm run install:browsers`, then `npm test`.
-- Collect and store the playwright-report directory and any failed traces/screenshots as build artifacts for debugging.
+How to update locators
+----------------------
+1. Open the application URL in a browser: the default is in .env.example or playwright.config.ts baseURL.
+2. Open DevTools and inspect the username/password inputs and login/logout controls.
+3. Update the selectors in pages/AdminLoginPage.ts to use stable attributes, e.g. data-test-id or unique IDs.
+   - Prefer data-* attributes or unique IDs for stability, e.g. input[data-testid="admin-username"] or #admin-username.
+4. Rerun tests.
 
-Contact / Maintenance
-- Update selectors in pages/AdminLoginPage.ts after inspecting the application DOM for stable attributes.
-- When adding new tests, follow the same POM approach and represent manual steps with test.step().
+Notes about assertions and application behavior
+-----------------------------------------------
+- The tests avoid asserting specific error message text or post-login URLs because those were not supplied and must not be invented.
+- Where necessary the tests assert generic, verifiable conditions such as visibility/absence of elements. If you have exact success/failure indicators (messages, URLs, selectors), update the tests to assert those for stronger validation.
 
+Support
+-------
+If you need help updating selectors or adapting the tests to the real application behavior, provide the relevant HTML snippets or the DOM attributes for the login controls and we can update the POM and assertions accordingly.
